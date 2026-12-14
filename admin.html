@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <title>TEJAM — Bosh Admin va Sotuvchi Paneli (Qo‘qon)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .touch-btn { min-height: 44px; min-width: 44px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 pb-20">
+
+    <!-- ==================================================================== -->
+    <!-- 1. KIRISH (LOGIN) EKRANI                                             -->
+    <!-- ==================================================================== -->
+    <section id="loginSection" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-5">
+            <div class="text-center space-y-1.5">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white font-extrabold text-2xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-600/30">
+                    T
+                </div>
+                <h1 class="text-xl font-extrabold tracking-tight text-slate-900">TEJAM Boshqaruv</h1>
+                <p class="text-xs font-semibold text-emerald-600">Yaqiningizdan chegirmalar • Qo‘qon</p>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3.5">
+                <div>
+                    <label class="text-xs font-bold text-slate-700 block mb-1">Email manzil</label>
+                    <input type="email" id="loginEmail" required placeholder="admin@tejam.uz"
+                        class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:border-emerald-600">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-700 block mb-1">Parol</label>
+                    <input type="password" id="loginPassword" required placeholder="••••••••"
+                        class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:border-emerald-600">
+                </div>
+
+                <div id="loginError" class="hidden text-xs font-bold text-red-600 bg-red-50 p-3 rounded-2xl border border-red-200"></div>
+
+                <button type="submit" id="loginSubmitBtn"
+                    class="touch-btn w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-2xl shadow-lg shadow-emerald-600/25 transition">
+                    Tizimga kirish
+                </button>
+            </form>
+
+            <div class="text-center pt-1">
+                <a href="index.html" class="text-xs font-bold text-slate-400 hover:text-emerald-600">
+                    ← Xaridor ilovasiga qaytish
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================================================================== -->
+    <!-- 2. ASOSIY BOSHQARUV PANELI                                           -->
+    <!-- ==================================================================== -->
+    <div id="dashboardSection" class="hidden">
+        <!-- Yuqori panel -->
+        <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-2xl bg-emerald-600 text-white font-extrabold text-lg flex items-center justify-center shrink-0">T</div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-extrabold text-sm text-slate-900 truncate" id="dashHeaderTitle">TEJAM Panel</span>
+                        <span id="roleBadge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-900 text-white shrink-0">ROL</span>
+                    </div>
+                    <p class="text-[11px] font-semibold text-emerald-600 truncate" id="dashHeaderSub">Qo‘qon shahri</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="index.html" class="touch-btn px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center">
+                    <i class="fas fa-store sm:mr-1.5"></i><span class="hidden sm:inline">Sayt</span>
+                </a>
+                <button onclick="handleLogout()" class="touch-btn px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center justify-center">
+                    <i class="fas fa-sign-out-alt sm:mr-1.5"></i><span class="hidden sm:inline">Chiqish</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- GLOBAL STATISTIKA (KPI) -->
+        <section class="max-w-6xl mx-auto px-4 pt-5">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xs">
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Jami savdo tushumi</p>
+                    <p id="kpiTotalRevenue" class="text-lg sm:text-xl font-extrabold text-emerald-600 mt-1">0 so‘m</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Faol va tasdiqlangan</p>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xs">
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Band qilingan</p>
+                    <p id="kpiBookedCount" class="text-lg sm:text-xl font-extrabold text-amber-600 mt-1">0 ta</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Kassada kutilmoqda</p>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xs">
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Sotildi (QR)</p>
+                    <p id="kpiSoldCount" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">0 ta</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Muvaffaqiyatli yakunlangan</p>
+                </div>
+                <div class="bg-white border border-slate-200/80 rounded-3xl p-4 shadow-xs">
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Faol takliflar</p>
+                    <p id="kpiActiveProducts" class="text-lg sm:text-xl font-extrabold text-indigo-600 mt-1">0 ta</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5" id="kpiVenuesSub">Barcha bo‘limlarda</p>
+                </div>
+            </div>
+
+            <!-- Bo'limlar bo'yicha taqsimot -->
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-4 mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-extrabold text-slate-700">Bo‘limlar kesimida:</span>
+                <div class="flex flex-wrap gap-2">
+                    <span class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 font-bold" id="statSec-surplus">🥡 Isrofdan: 0</span>
+                    <span class="px-2.5 py-1 rounded-xl bg-orange-50 text-orange-800 font-bold" id="statSec-promo">🔥 Aksiya: 0</span>
+                    <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 font-bold" id="statSec-shop">🛒 Do‘kon: 0</span>
+                    <span class="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-800 font-bold" id="statSec-clothing">👕 Kiyim: 0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB NAVIGATSIYA -->
+        <nav class="max-w-6xl mx-auto px-4 mt-4">
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button onclick="switchAdminTab('qr', this)" class="admin-tab touch-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-slate-900 text-white">
+                    <i class="fas fa-qrcode mr-1.5"></i>QR Kamera & Kod Tasdiqlash
+                </button>
+                <button onclick="switchAdminTab('products', this)" class="admin-tab touch-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-white border border-slate-200 text-slate-700">
+                    <i class="fas fa-boxes-stacked mr-1.5"></i>Chegirmalar (Mahsulotlar)
+                </button>
+                <button onclick="switchAdminTab('orders', this)" class="admin-tab touch-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-white border border-slate-200 text-slate-700">
+                    <i class="fas fa-receipt mr-1.5"></i>Buyurtmalar tarixi
+                </button>
+                <button id="venuesTabBtn" onclick="switchAdminTab('venues', this)" class="admin-tab hidden touch-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-white border border-slate-200 text-slate-700">
+                    <i class="fas fa-store-alt mr-1.5"></i>Hamkorlar, 👑 TOP & Sotuvchilar
+                </button>
+            </div>
+        </nav>
+
+        <!-- ================================================================ -->
+        <!-- TAB 1: TELEFON KAMERASI BILAN JONLI QR-SKANER VA KOD TASDIQLASH   -->
+        <!-- ================================================================ -->
+        <section id="tab-qr" class="tab-panel max-w-6xl mx-auto px-4 mt-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Kamera QR Skaner -->
+                <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="font-extrabold text-sm text-slate-900">📷 Kamera orqali QR Skaner</h2>
+                            <p class="text-[11px] text-slate-500">Xaridor telefonidagi QR-kodga kamerani tuting</p>
+                        </div>
+                        <button id="toggleScannerBtn" onclick="toggleCameraScanner()"
+                            class="touch-btn px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition">
+                            Kamerani yoqish
+                        </button>
+                    </div>
+                    <div id="qrReaderBox" class="hidden rounded-2xl overflow-hidden border border-slate-200 bg-black"></div>
+                </div>
+
+                <!-- Qo'lda #KQ kod kiritish -->
+                <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
+                    <h2 class="font-extrabold text-sm text-slate-900">⌨️ Kodni qo‘lda kiritish</h2>
+                    <p class="text-[11px] text-slate-500">Xaridor ko‘rsatgan 5 xonali raqamni kiriting (masalan: 48219)</p>
+
+                    <div class="flex gap-2">
+                        <div class="relative flex-1">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 font-mono font-extrabold text-slate-400 text-sm">#KQ-</span>
+                            <input type="text" id="qrCodeInput" maxlength="10" placeholder="48219"
+                                class="w-full h-12 pl-14 pr-4 bg-slate-50 border-2 border-slate-200 focus:border-emerald-600 rounded-2xl font-mono font-extrabold text-base uppercase focus:outline-none">
+                        </div>
+                        <button onclick="verifyOrderCode()" id="verifyQrBtn"
+                            class="touch-btn px-5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-emerald-600/20">
+                            Tasdiqlash
+                        </button>
+                    </div>
+
+                    <div id="qrResultBox" class="hidden rounded-2xl p-4 text-xs font-bold"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- TAB 2: CHEGIRMALAR (MAHSULOTLAR) QO'SHISH VA BOSHQARISH          -->
+        <!-- ================================================================ -->
+        <section id="tab-products" class="tab-panel hidden max-w-6xl mx-auto px-4 mt-4 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="font-extrabold text-base text-slate-900">Chegirmalar ro‘yxati</h2>
+                <button onclick="openProductFormModal()" class="touch-btn px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-md shadow-emerald-600/20">
+                    <i class="fas fa-plus mr-1.5"></i>Yangi chegirma qo‘shish
+                </button>
+            </div>
+
+            <div id="adminProductsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- TAB 3: BUYURTMALAR TARIXI                                        -->
+        <!-- ================================================================ -->
+        <section id="tab-orders" class="tab-panel hidden max-w-6xl mx-auto px-4 mt-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="font-extrabold text-base text-slate-900">Barcha buyurtmalar</h2>
+                <button onclick="loadDashboardData()" class="touch-btn px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold">
+                    <i class="fas fa-rotate mr-1"></i>Yangilash
+                </button>
+            </div>
+            <div id="adminOrdersList" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- TAB 4: HAMKOR JOYLAR, 👑 TOP BELGILASH VA SOTUVCHILAR (SUPER ADMIN) -->
+        <!-- ================================================================ -->
+        <section id="tab-venues" class="tab-panel hidden max-w-6xl mx-auto px-4 mt-4 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="font-extrabold text-base text-slate-900">Hamkor restoran va do‘konlar</h2>
+                    <p class="text-xs text-slate-500">Yangi hamkor qo‘shing, 👑 TOP status bering yoki Telegram ID ulang</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="openCreateVendorModal()" class="touch-btn px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs rounded-2xl">
+                        <i class="fas fa-user-plus mr-1.5"></i>Yangi sotuvchi akkaunti
+                    </button>
+                    <button onclick="openVenueFormModal()" class="touch-btn px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-2xl shadow-md">
+                        <i class="fas fa-plus mr-1.5"></i>Yangi joy qo‘shish
+                    </button>
+                </div>
+            </div>
+
+            <div id="adminVenuesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL A: YANGI / TAHRIRLASH MAHSULOT FORMASI                         -->
+    <!-- ==================================================================== -->
+    <div id="productModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50 overflow-y-auto">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-5 space-y-3.5 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 id="pmModalTitle" class="font-extrabold text-base">Yangi chegirma qo‘shish</h3>
+                <button onclick="closeModal('productModal')" class="touch-btn w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
+                    <i class="fas fa-times text-slate-500"></i>
+                </button>
+            </div>
+
+            <form id="productForm" onsubmit="saveProduct(event)" class="space-y-3">
+                <input type="hidden" id="pmId">
+
+                <div id="pmVenueSelectWrap">
+                    <label class="text-xs font-bold text-slate-700">Hamkor joy (Restoran / Do‘kon) *</label>
+                    <select id="pmVenueId" required class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold"></select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Bo‘lim *</label>
+                        <select id="pmSection" onchange="onProductSectionChange()" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold">
+                            <option value="surplus">🥡 Isrofdan saqlangan</option>
+                            <option value="promo">🔥 Aksiyadagi taom</option>
+                            <option value="shop">🛒 Do‘kon aksiyalari</option>
+                            <option value="clothing">👕 Kiyim-kechak</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Kategoriya *</label>
+                        <select id="pmCategory" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold">
+                            <option value="Burger & Lavash">🍔 Burger & Lavash</option>
+                            <option value="Pitsa & Sushi">🍕 Pitsa & Sushi</option>
+                            <option value="KFC & Gril Tovuq">🍗 KFC & Gril Tovuq</option>
+                            <option value="Kofe/Tort & Shirinlik">🥐 Kofe/Tort & Shirinlik</option>
+                            <option value="Qo‘qon Oshi & Choyxona">🥘 Qo‘qon Oshi & Choyxona</option>
+                            <option value="Patir/Somsa & Kabob">🫓 Patir/Somsa & Kabob</option>
+                            <option value="Supermarket To‘plam">🛒 Supermarket To‘plam</option>
+                            <option value="Kiyim-kechak">👕 Kiyim-kechak</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-700">Mahsulot yoki aksiya nomi *</label>
+                    <input type="text" id="pmTitle" required placeholder="Masalan: Kechki Surprise Box (2 ta lavash + fri)"
+                        class="w-full h-11 mt-1 px-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold">
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Eski narx *</label>
+                        <input type="number" id="pmOldPrice" required min="1000" step="500" placeholder="60000"
+                            class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Chegirma narx *</label>
+                        <input type="number" id="pmNewPrice" required min="500" step="500" placeholder="24000"
+                            class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-emerald-700">
+                    </div>
+                    <div id="pmQtyWrap">
+                        <label class="text-xs font-bold text-slate-700">Soni (dona) *</label>
+                        <input type="number" id="pmQty" required min="0" value="5"
+                            class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold">
+                    </div>
+                </div>
+
+                <div id="pmClothingVariantsBox" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-indigo-900">👕 Kiyim o‘lchamlari va ranglari</span>
+                        <button type="button" onclick="addVariantRow()" class="px-2.5 py-1 bg-indigo-600 text-white rounded-xl text-[11px] font-bold">
+                            + Qator qo‘shish
+                        </button>
+                    </div>
+                    <div id="variantsRowsContainer" class="space-y-2"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Olib ketish vaqti *</label>
+                        <input type="text" id="pmPickupWindow" required value="20:00–23:00"
+                            class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Aksiya yorlig‘i</label>
+                        <input type="text" id="pmPromoBadge" placeholder="-60% yoki 1+1"
+                            class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-xs font-bold text-slate-700">Rasm yuklash (Storage) yoki rasm havolasi</label>
+                    <input type="file" id="pmImageFile" accept="image/*" class="w-full text-xs mt-1 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-bold">
+                    <input type="url" id="pmImageUrl" placeholder="https://images.unsplash.com/..."
+                        class="w-full h-10 mt-1.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                </div>
+
+                <button type="submit" id="pmSaveBtn" class="touch-btn w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-2xl shadow-lg">
+                    Saqlash
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL B: HAMKOR JOY QO'SHISH + 👑 TOP + TELEGRAM CHAT ID             -->
+    <!-- ==================================================================== -->
+    <div id="venueModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50 overflow-y-auto">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-5 space-y-3.5 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 id="vmTitle" class="font-extrabold text-base">Yangi hamkor joy qo‘shish</h3>
+                <button onclick="closeModal('venueModal')" class="touch-btn w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
+                    <i class="fas fa-times text-slate-500"></i>
+                </button>
+            </div>
+
+            <form id="venueForm" onsubmit="saveVenue(event)" class="space-y-3">
+                <input type="hidden" id="vmId">
+                <div class="grid grid-cols-4 gap-2">
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Emodji</label>
+                        <input type="text" id="vmEmoji" value="🥡" required class="w-full h-11 mt-1 text-center text-xl bg-slate-50 border border-slate-200 rounded-2xl">
+                    </div>
+                    <div class="col-span-3">
+                        <label class="text-xs font-bold text-slate-700">Joy nomi *</label>
+                        <input type="text" id="vmName" required placeholder="Masalan: Oasis Kafe Qo‘qon" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Asosiy turi *</label>
+                        <select id="vmType" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold">
+                            <option value="surplus">🥡 Kafe / Oshxona</option>
+                            <option value="promo">🔥 Fast-Food / Restoran</option>
+                            <option value="shop">🛒 Supermarket / Do‘kon</option>
+                            <option value="clothing">👕 Kiyim-kechak do‘koni</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-700">Manzil (Mo‘ljal) *</label>
+                        <input type="text" id="vmAddress" required placeholder="Mustaqillik ko‘chasi, 14" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold">
+                    </div>
+                </div>
+
+                <!-- Sotuvchi Telegram ID va TOP status -->
+                <div class="grid grid-cols-2 gap-2 items-end bg-amber-50/60 border border-amber-200/80 p-3 rounded-2xl">
+                    <div>
+                        <label class="text-[11px] font-extrabold text-slate-800 block">Sotuvchi Telegram ID</label>
+                        <input type="text" id="vmTgChatId" placeholder="Masalan: 123456789"
+                            class="w-full h-10 mt-1 px-3 bg-white border border-slate-200 rounded-xl text-xs font-mono">
+                    </div>
+                    <label class="flex items-center gap-2 h-10 px-3 bg-white border border-amber-300 rounded-xl cursor-pointer">
+                        <input type="checkbox" id="vmIsTop" class="w-4 h-4 accent-amber-500">
+                        <span class="text-xs font-extrabold text-amber-900">👑 TOP joy qilish</span>
+                    </label>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700">Xaritadan aniq nuqtani bosing *</label>
+                        <span id="vmCoordsLabel" class="text-[11px] font-mono font-bold text-emerald-700">40.5382, 70.9325</span>
+                    </div>
+                    <div id="venuePickerMap" class="w-full h-48 rounded-2xl border border-slate-200 z-10"></div>
+                    <input type="hidden" id="vmLat" value="40.5382">
+                    <input type="hidden" id="vmLng" value="70.9325">
+                </div>
+
+                <button type="submit" class="touch-btn w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-2xl shadow-lg">
+                    Joyni saqlash
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- MODAL C: YANGI SOTUVCHI AKKAUNTI YARATISH (EDGE FUNCTION)            -->
+    <!-- ==================================================================== -->
+    <div id="vendorAccountModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-3.5 shadow-2xl">
+            <div class="flex items-center justify-between border-b pb-3">
+                <h3 class="font-extrabold text-base">Sotuvchiga login-parol yaratish</h3>
+                <button onclick="closeModal('vendorAccountModal')" class="touch-btn w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
+                    <i class="fas fa-times text-slate-500"></i>
+                </button>
+            </div>
+
+            <form id="vendorAccountForm" onsubmit="createVendorAccount(event)" class="space-y-3">
+                <div>
+                    <label class="text-xs font-bold text-slate-700">Qaysi joyga biriktiriladi? *</label>
+                    <select id="vaVenueId" required class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold"></select>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-700">Sotuvchi ismi *</label>
+                    <input type="text" id="vaFullName" required placeholder="Masalan: Sardor (Oasis Kafe)" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-700">Sotuvchi Email (login) *</label>
+                    <input type="email" id="vaEmail" required placeholder="oasis@tejam.uz" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-700">Parol (kamida 6 belgi) *</label>
+                    <input type="text" id="vaPassword" required minlength="6" placeholder="Oasis2026!" class="w-full h-11 mt-1 px-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono font-bold">
+                </div>
+
+                <div id="vaMsgBox" class="hidden text-xs font-bold p-3 rounded-2xl"></div>
+
+                <button type="submit" id="vaSubmitBtn" class="touch-btn w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold py-3 rounded-2xl">
+                    Sotuvchi akkauntini yaratish
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. SUPABASE SOZLAMALARI VA HOLAT O'ZGARUVCHILARI
+        // =====================================================================
+        const SUPABASE_URL = "https://enyzpiirtfelheflfmow.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_rWN_OMQDAdUTluRzQuZukg_XS2C0IaY";
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let currentUser = null;
+        let currentProfile = null;
+        let allVenues = [];
+        let allProducts = [];
+        let allOrders = [];
+
+        function esc(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        // =====================================================================
+        // 2. AUTENTIFIKATSIYA (LOGIN / LOGOUT / ROL TEKSHIRUVI)
+        // =====================================================================
+        async function initAuth() {
+            const { data: { session } } = await sb.auth.getSession();
+            if (session?.user) {
+                await loadUserProfileAndEnter(session.user);
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const errBox = document.getElementById("loginError");
+            const btn = document.getElementById("loginSubmitBtn");
+            errBox.classList.add("hidden");
+            btn.disabled = true;
+            btn.textContent = "Tekshirilmoqda...";
+
+            const email = document.getElementById("loginEmail").value.trim();
+            const password = document.getElementById("loginPassword").value;
+
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            btn.disabled = false;
+            btn.textContent = "Tizimga kirish";
+
+            if (error || !data.user) {
+                errBox.textContent = "Login yoki parol noto‘g‘ri: " + (error?.message || "");
+                errBox.classList.remove("hidden");
+                return;
+            }
+            await loadUserProfileAndEnter(data.user);
+        }
+
+        async function loadUserProfileAndEnter(user) {
+            currentUser = user;
+            const { data: prof, error } = await sb
+                .from("profiles")
+                .select("*")
+                .eq("id", user.id)
+                .single();
+
+            if (error || !prof) {
+                alert("Profil topilmadi. Bosh Admin sizga rol biriktirishi kerak.");
+                await sb.auth.signOut();
+                return;
+            }
+
+            currentProfile = prof;
+            document.getElementById("loginSection").classList.add("hidden");
+            document.getElementById("dashboardSection").classList.remove("hidden");
+
+            const isSuper = prof.role === "super_admin";
+            document.getElementById("roleBadge").textContent = isSuper ? "BOSH ADMIN" : "SOTUVCHI";
+            document.getElementById("roleBadge").className = isSuper
+                ? "text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white shrink-0"
+                : "text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 shrink-0";
+
+            if (isSuper) {
+                document.getElementById("venuesTabBtn").classList.remove("hidden");
+                document.getElementById("dashHeaderTitle").textContent = "TEJAM Bosh Admin";
+                document.getElementById("dashHeaderSub").textContent = prof.full_name || user.email;
+            } else {
+                document.getElementById("venuesTabBtn").classList.add("hidden");
+            }
+
+            await loadDashboardData();
+        }
+
+        async function handleLogout() {
+            stopCameraScanner();
+            await sb.auth.signOut();
+            location.reload();
+        }
+
+        // =====================================================================
+        // 3. MA'LUMOTLARNI YUKLASH VA STATISTIKA HISOBLASH
+        // =====================================================================
+        async function loadDashboardData() {
+            const isSuper = currentProfile.role === "super_admin";
+
+            let vQuery = sb.from("venues").select("*").order("is_top", { ascending: false }).order("created_at", { ascending: false });
+            let pQuery = sb.from("products").select("*").order("created_at", { ascending: false });
+            let oQuery = sb.from("orders").select("*").order("created_at", { ascending: false }).limit(150);
+
+            if (!isSuper && currentProfile.venue_id) {
+                vQuery = vQuery.eq("id", currentProfile.venue_id);
+                pQuery = pQuery.eq("venue_id", currentProfile.venue_id);
+                oQuery = oQuery.eq("venue_id", currentProfile.venue_id);
+            }
+
+            const [vRes, pRes, oRes] = await Promise.all([vQuery, pQuery, oQuery]);
+            allVenues = vRes.data || [];
+            allProducts = pRes.data || [];
+            allOrders = oRes.data || [];
+
+            if (!isSuper && allVenues[0]) {
+                document.getElementById("dashHeaderTitle").textContent = `${allVenues[0].emoji} ${allVenues[0].name}`;
+                document.getElementById("dashHeaderSub").textContent = allVenues[0].address;
+            }
+
+            renderStatistics();
+            renderAdminProducts();
+            renderAdminOrders();
+            if (isSuper) renderAdminVenues();
+        }
+
+        function renderStatistics() {
+            const validOrders = allOrders.filter(o => o.status !== "cancelled");
+            const totalRev = validOrders.reduce((s, o) => s + Number(o.total_price || 0), 0);
+            const bookedCount = allOrders.filter(o => o.status === "booked").length;
+            const soldCount = allOrders.filter(o => o.status === "sold").length;
+            const activeProds = allProducts.filter(p => p.is_active && Number(p.qty) > 0).length;
+
+            document.getElementById("kpiTotalRevenue").textContent = `${totalRev.toLocaleString()} so‘m`;
+            document.getElementById("kpiBookedCount").textContent = `${bookedCount} ta`;
+            document.getElementById("kpiSoldCount").textContent = `${soldCount} ta`;
+            document.getElementById("kpiActiveProducts").textContent = `${activeProds} ta`;
+
+            if (currentProfile.role === "super_admin") {
+                document.getElementById("kpiVenuesSub").textContent = `${allVenues.length} ta hamkor joyda`;
+            }
+
+            ["surplus", "promo", "shop", "clothing"].forEach(sec => {
+                const cnt = allProducts.filter(p => p.section === sec && p.is_active).length;
+                const labels = {
+                    surplus: "🥡 Isrofdan",
+                    promo: "🔥 Aksiya",
+                    shop: "🛒 Do‘kon",
+                    clothing: "👕 Kiyim"
+                };
+                document.getElementById(`statSec-${sec}`).textContent = `${labels[sec]}: ${cnt}`;
+            });
+        }
+
+        // =====================================================================
+        // 4. TELEFON KAMERASI BILAN JONLI QR-SKANER VA KOD TASDIQLASH
+        // =====================================================================
+        let html5QrScanner = null;
+        let isScannerRunning = false;
+
+        async function toggleCameraScanner() {
+            const btn = document.getElementById("toggleScannerBtn");
+            const box = document.getElementById("qrReaderBox");
+
+            if (isScannerRunning) {
+                await stopCameraScanner();
+                return;
+            }
+
+            box.classList.remove("hidden");
+            btn.textContent = "Kamerani o‘chirish";
+            btn.classList.replace("bg-slate-900", "bg-red-600");
+
+            html5QrScanner = new Html5Qrcode("qrReaderBox");
+            try {
+                await html5QrScanner.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    async (decodedText) => {
+                        await stopCameraScanner();
+                        document.getElementById("qrCodeInput").value = decodedText.replace(/^#?KQ-/i, "");
+                        await verifyOrderCode(decodedText);
+                    }
+                );
+                isScannerRunning = true;
+            } catch (err) {
+                box.classList.add("hidden");
+                btn.textContent = "Kamerani yoqish";
+                btn.classList.replace("bg-red-600", "bg-slate-900");
+                alert("Kamera ruxsati berilmadi yoki kamera topilmadi.");
+            }
+        }
+
+        async function stopCameraScanner() {
+            const btn = document.getElementById("toggleScannerBtn");
+            const box = document.getElementById("qrReaderBox");
+            if (html5QrScanner && isScannerRunning) {
+                try { await html5QrScanner.stop(); } catch (_) {}
+            }
+            isScannerRunning = false;
+            box.classList.add("hidden");
+            btn.textContent = "Kamerani yoqish";
+            btn.classList.remove("bg-red-600");
+            btn.classList.add("bg-slate-900");
+        }
+
+        async function verifyOrderCode(overrideCode = null) {
+            const rawInput = overrideCode || document.getElementById("qrCodeInput").value;
+            const clean = String(rawInput).trim().toUpperCase().replace(/^#/, "");
+            const code = clean.startsWith("KQ-") ? clean : `KQ-${clean}`;
+            const resBox = document.getElementById("qrResultBox");
+            const btn = document.getElementById("verifyQrBtn");
+
+            if (clean.length < 3) return;
+            btn.disabled = true;
+            btn.textContent = "Tekshirilmoqda...";
+
+            const { data: order, error } = await sb
+                .from("orders")
+                .select("*")
+                .eq("order_code", code)
+                .single();
+
+            btn.disabled = false;
+            btn.textContent = "Tasdiqlash";
+            resBox.classList.remove("hidden");
+
+            if (error || !order) {
+                resBox.className = "rounded-2xl p-4 text-xs font-bold bg-red-50 text-red-700 border border-red-200";
+                resBox.innerHTML = `<i class="fas fa-circle-xmark mr-1.5"></i>Kod topilmadi: #${esc(code)}`;
+                return;
+            }
+
+            if (currentProfile.role !== "super_admin" && order.venue_id !== currentProfile.venue_id) {
+                resBox.className = "rounded-2xl p-4 text-xs font-bold bg-red-50 text-red-700 border border-red-200";
+                resBox.innerHTML = `<i class="fas fa-ban mr-1.5"></i>Bu buyurtma boshqa hamkor joyga tegishli!`;
+                return;
+            }
+
+            if (order.status === "sold") {
+                resBox.className = "rounded-2xl p-4 text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200";
+                resBox.innerHTML = `<i class="fas fa-circle-exclamation mr-1.5"></i>Diqqat! #${esc(code)} allaqachon berilgan (SOTILDI).`;
+                return;
+            }
+
+            const { error: updErr } = await sb
+                .from("orders")
+                .update({ status: "sold", verified_at: new Date().toISOString() })
+                .eq("id", order.id);
+
+            if (updErr) {
+                resBox.className = "rounded-2xl p-4 text-xs font-bold bg-red-50 text-red-700";
+                resBox.textContent = "Xatolik: " + updErr.message;
+                return;
+            }
+
+            const prod = allProducts.find(p => p.id === order.product_id);
+            const varText = order.selected_variant
+                ? ` (${order.selected_variant.size} / ${order.selected_variant.color})`
+                : "";
+
+            resBox.className = "rounded-2xl p-4 text-xs font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 space-y-1";
+            resBox.innerHTML = `
+                <div class="text-sm font-extrabold text-emerald-700">✅ TASDIQLANDI: #${esc(code)}</div>
+                <div>Mahsulot: ${esc(prod?.title || "Buyurtma")}${esc(varText)}</div>
+                <div>Xaridor: ${esc(order.customer_name)} • To‘lov: ${esc(order.payment_method)} (${Number(order.total_price).toLocaleString()} so‘m)</div>
+            `;
+            document.getElementById("qrCodeInput").value = "";
+            await loadDashboardData();
+        }
+
+        // =====================================================================
+        // 5. MAHSULOTLAR BOSHQARUVI
+        // =====================================================================
+        function renderAdminProducts() {
+            const grid = document.getElementById("adminProductsGrid");
+            const venueMap = new Map(allVenues.map(v => [v.id, v]));
+
+            if (!allProducts.length) {
+                grid.innerHTML = `<div class="col-span-full bg-white border border-slate-200 rounded-3xl p-8 text-center text-xs font-bold text-slate-400">
+                    Hozircha chegirmalar qo‘shilmagan. "Yangi chegirma qo‘shish" tugmasini bosing.
+                </div>`;
+                return;
+            }
+
+            grid.innerHTML = allProducts.map(p => {
+                const v = venueMap.get(p.venue_id);
+                const img = p.image_url || "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=600&q=80";
+                return `
+                <div class="bg-white border border-slate-200/80 rounded-3xl overflow-hidden shadow-xs flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-36 bg-slate-100">
+                            <img src="${esc(img)}" class="w-full h-full object-cover">
+                            <span class="absolute top-2.5 left-2.5 bg-slate-900/85 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-xl">
+                                ${esc(p.section.toUpperCase())} • ${p.qty} dona
+                            </span>
+                            <span class="absolute top-2.5 right-2.5 ${p.is_active ? 'bg-emerald-600' : 'bg-red-600'} text-white text-[10px] font-extrabold px-2 py-1 rounded-xl">
+                                ${p.is_active ? 'FAOL' : 'NOFAOL'}
+                            </span>
+                        </div>
+                        <div class="p-3.5 space-y-1">
+                            <p class="text-[11px] font-bold text-emerald-700">${esc(v?.emoji || "")} ${esc(v?.name || "")}</p>
+                            <h3 class="font-extrabold text-sm text-slate-900 line-clamp-1">${esc(p.title)}</h3>
+                            <p class="text-xs font-extrabold text-emerald-600">
+                                ${Number(p.new_price).toLocaleString()} so‘m
+                                <span class="text-slate-400 line-through font-normal ml-1">${Number(p.old_price).toLocaleString()}</span>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 flex gap-2">
+                        <button onclick="openProductFormModal('${p.id}')" class="touch-btn flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs rounded-xl">
+                            <i class="fas fa-pen mr-1"></i>Tahrirlash
+                        </button>
+                        <button onclick="deleteProduct('${p.id}')" class="touch-btn px-3 bg-red-50 hover:bg-red-100 text-red-600 font-extrabold text-xs rounded-xl">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>`;
+            }).join("");
+        }
+
+        function openProductFormModal(prodId = null) {
+            const form = document.getElementById("productForm");
+            form.reset();
+            document.getElementById("pmId").value = prodId || "";
+            document.getElementById("variantsRowsContainer").innerHTML = "";
+
+            const vSelect = document.getElementById("pmVenueId");
+            vSelect.innerHTML = allVenues.map(v => `<option value="${v.id}">${esc(v.emoji)} ${esc(v.name)}</option>`).join("");
+
+            if (currentProfile.role !== "super_admin" && currentProfile.venue_id) {
+                vSelect.value = currentProfile.venue_id;
+                document.getElementById("pmVenueSelectWrap").classList.add("hidden");
+            } else {
+                document.getElementById("pmVenueSelectWrap").classList.remove("hidden");
+            }
+
+            if (prodId) {
+                const p = allProducts.find(x => x.id === prodId);
+                if (p) {
+                    document.getElementById("pmModalTitle").textContent = "Chegirmani tahrirlash";
+                    vSelect.value = p.venue_id;
+                    document.getElementById("pmSection").value = p.section;
+                    document.getElementById("pmCategory").value = p.category;
+                    document.getElementById("pmTitle").value = p.title;
+                    document.getElementById("pmOldPrice").value = p.old_price;
+                    document.getElementById("pmNewPrice").value = p.new_price;
+                    document.getElementById("pmQty").value = p.qty;
+                    document.getElementById("pmPickupWindow").value = p.pickup_window;
+                    document.getElementById("pmPromoBadge").value = p.promo_badge || "";
+                    document.getElementById("pmImageUrl").value = p.image_url || "";
+                    if (p.section === "clothing" && Array.isArray(p.variants)) {
+                        p.variants.forEach(vr => addVariantRow(vr.size, vr.color, vr.qty));
+                    }
+                }
+            } else {
+                document.getElementById("pmModalTitle").textContent = "Yangi chegirma qo‘shish";
+            }
+
+            onProductSectionChange();
+            document.getElementById("productModal").classList.remove("hidden");
+            document.getElementById("productModal").classList.add("flex");
+        }
+
+        function onProductSectionChange() {
+            const sec = document.getElementById("pmSection").value;
+            const clothBox = document.getElementById("pmClothingVariantsBox");
+            const qtyWrap = document.getElementById("pmQtyWrap");
+            if (sec === "clothing") {
+                clothBox.classList.remove("hidden");
+                qtyWrap.classList.add("hidden");
+                if (!document.getElementById("variantsRowsContainer").children.length) {
+                    addVariantRow("L", "Qora", 3);
+                }
+            } else {
+                clothBox.classList.add("hidden");
+                qtyWrap.classList.remove("hidden");
+            }
+        }
+
+        function addVariantRow(size = "M", color = "Oq", qty = 2) {
+            const row = document.createElement("div");
+            row.className = "grid grid-cols-12 gap-1.5 items-center variant-item-row";
+            row.innerHTML = `
+                <input type="text" placeholder="O‘lcham (XL)" value="${esc(size)}" class="v-size col-span-3 h-9 px-2 bg-white border border-indigo-200 rounded-xl text-xs font-bold">
+                <input type="text" placeholder="Rang (Qora)" value="${esc(color)}" class="v-color col-span-5 h-9 px-2 bg-white border border-indigo-200 rounded-xl text-xs font-semibold">
+                <input type="number" min="0" value="${Number(qty)}" class="v-qty col-span-3 h-9 px-2 bg-white border border-indigo-200 rounded-xl text-xs font-bold">
+                <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-red-500 text-xs font-bold"><i class="fas fa-times"></i></button>
+            `;
+            document.getElementById("variantsRowsContainer").appendChild(row);
+        }
+
+        async function saveProduct(e) {
+            e.preventDefault();
+            const btn = document.getElementById("pmSaveBtn");
+            btn.disabled = true;
+            btn.textContent = "Saqlanmoqda...";
+
+            const id = document.getElementById("pmId").value;
+            const section = document.getElementById("pmSection").value;
+            let imageUrl = document.getElementById("pmImageUrl").value.trim();
+
+            const fileInput = document.getElementById("pmImageFile");
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                const ext = file.name.split(".").pop();
+                const filePath = `products/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+                const { error: upErr } = await sb.storage.from("tejam-media").upload(filePath, file);
+                if (!upErr) {
+                    const { data: pubUrl } = sb.storage.from("tejam-media").getPublicUrl(filePath);
+                    imageUrl = pubUrl.publicUrl;
+                }
+            }
+
+            let variants = [];
+            let totalQty = Number(document.getElementById("pmQty").value || 0);
+
+            if (section === "clothing") {
+                document.querySelectorAll(".variant-item-row").forEach(r => {
+                    const sz = r.querySelector(".v-size").value.trim();
+                    const cl = r.querySelector(".v-color").value.trim();
+                    const qt = Number(r.querySelector(".v-qty").value || 0);
+                    if (sz && cl) variants.push({ size: sz, color: cl, qty: qt });
+                });
+                totalQty = variants.reduce((s, x) => s + x.qty, 0);
+            }
+
+            const payload = {
+                venue_id: document.getElementById("pmVenueId").value,
+                section,
+                category: document.getElementById("pmCategory").value,
+                title: document.getElementById("pmTitle").value.trim(),
+                old_price: Number(document.getElementById("pmOldPrice").value),
+                new_price: Number(document.getElementById("pmNewPrice").value),
+                qty: totalQty,
+                variants,
+                pickup_window: document.getElementById("pmPickupWindow").value.trim(),
+                promo_badge: document.getElementById("pmPromoBadge").value.trim(),
+                image_url: imageUrl,
+                is_active: true
+            };
+
+            const { error } = id
+                ? await sb.from("products").update(payload).eq("id", id)
+                : await sb.from("products").insert(payload);
+
+            btn.disabled = false;
+            btn.textContent = "Saqlash";
+
+            if (error) {
+                alert("Saqlashda xatolik: " + error.message);
+                return;
+            }
+            closeModal("productModal");
+            await loadDashboardData();
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm("Haqiqatan ham ushbu chegirmani o‘chirmoqchimisiz?")) return;
+            await sb.from("products").delete().eq("id", id);
+            await loadDashboardData();
+        }
+
+        // =====================================================================
+        // 6. BUYURTMALAR TARIXI
+        // =====================================================================
+        function renderAdminOrders() {
+            const box = document.getElementById("adminOrdersList");
+            const prodMap = new Map(allProducts.map(p => [p.id, p]));
+            const venueMap = new Map(allVenues.map(v => [v.id, v]));
+
+            if (!allOrders.length) {
+                box.innerHTML = `<div class="bg-white border border-slate-200 rounded-3xl p-8 text-center text-xs font-bold text-slate-400">Hozircha buyurtmalar yo‘q</div>`;
+                return;
+            }
+
+            box.innerHTML = allOrders.map(o => {
+                const p = prodMap.get(o.product_id);
+                const v = venueMap.get(o.venue_id);
+                const isSold = o.status === "sold";
+                const varTxt = o.selected_variant ? ` • ${o.selected_variant.size}/${o.selected_variant.color}` : "";
+                return `
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono font-extrabold text-xs text-emerald-700">#${esc(o.order_code)}</span>
+                            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isSold ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                ${isSold ? 'SOTILDI' : 'BAND QILINGAN'}
+                            </span>
+                        </div>
+                        <p class="font-extrabold text-xs text-slate-900 truncate mt-1">${esc(p?.title || "Mahsulot")}${esc(varTxt)}</p>
+                        <p class="text-[11px] text-slate-500">${esc(v?.name || "")} • ${esc(o.customer_name)} • ${esc(o.payment_method)}</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <p class="font-extrabold text-xs text-slate-900">${Number(o.total_price).toLocaleString()} so‘m</p>
+                        ${!isSold ? `<button onclick="verifyOrderCode('${esc(o.order_code)}')" class="mt-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Tasdiqlash</button>` : ''}
+                    </div>
+                </div>`;
+            }).join("");
+        }
+
+        // =====================================================================
+        // 7. HAMKOR JOYLAR, 👑 TOP BELGILASH VA SOTUVCHILAR (SUPER ADMIN)
+        // =====================================================================
+        let pickerMap = null;
+        let pickerMarker = null;
+
+        function renderAdminVenues() {
+            const grid = document.getElementById("adminVenuesGrid");
+            grid.innerHTML = allVenues.map(v => `
+                <div class="bg-white border ${v.is_top ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200'} rounded-3xl p-4 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-2xl flex items-center justify-center shrink-0">${esc(v.emoji)}</div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <h3 class="font-extrabold text-sm text-slate-900 truncate">${esc(v.name)}</h3>
+                                ${v.is_top ? '<span class="text-[10px] font-extrabold bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded shrink-0">👑 TOP</span>' : ''}
+                            </div>
+                            <p class="text-xs text-slate-500 truncate">${esc(v.address)}</p>
+                            <p class="text-[10px] font-mono text-slate-400 mt-0.5">
+                                ${Number(v.lat).toFixed(4)}, ${Number(v.lng).toFixed(4)}
+                                ${v.vendor_tg_chat_id ? ` • TG: ${esc(v.vendor_tg_chat_id)}` : ''}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="toggleVenueTop('${v.id}', ${!v.is_top})" title="TOP statusni almashtirish"
+                            class="touch-btn px-2.5 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-xs font-extrabold">
+                            👑
+                        </button>
+                        <button onclick="openVenueFormModal('${v.id}')" class="touch-btn px-3 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">
+                            <i class="fas fa-pen"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        async function toggleVenueTop(venueId, newState) {
+            await sb.from("venues").update({ is_top: newState }).eq("id", venueId);
+            await loadDashboardData();
+        }
+
+        function openVenueFormModal(venueId = null) {
+            document.getElementById("venueForm").reset();
+            document.getElementById("vmId").value = venueId || "";
+
+            let lat = 40.5382;
+            let lng = 70.9325;
+
+            if (venueId) {
+                const v = allVenues.find(x => x.id === venueId);
+                if (v) {
+                    document.getElementById("vmTitle").textContent = "Joyni tahrirlash";
+                    document.getElementById("vmEmoji").value = v.emoji;
+                    document.getElementById("vmName").value = v.name;
+                    document.getElementById("vmType").value = v.type;
+                    document.getElementById("vmAddress").value = v.address;
+                    document.getElementById("vmTgChatId").value = v.vendor_tg_chat_id || "";
+                    document.getElementById("vmIsTop").checked = Boolean(v.is_top);
+                    lat = Number(v.lat);
+                    lng = Number(v.lng);
+                }
+            } else {
+                document.getElementById("vmTitle").textContent = "Yangi hamkor joy qo‘shish";
+            }
+
+            document.getElementById("vmLat").value = lat;
+            document.getElementById("vmLng").value = lng;
+            document.getElementById("vmCoordsLabel").textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+
+            document.getElementById("venueModal").classList.remove("hidden");
+            document.getElementById("venueModal").classList.add("flex");
+
+            setTimeout(() => {
+                if (!pickerMap) {
+                    pickerMap = L.map("venuePickerMap").setView([lat, lng], 14);
+                    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                        maxZoom: 19,
+                        attribution: "&copy; OpenStreetMap"
+                    }).addTo(pickerMap);
+                    pickerMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+
+                    pickerMap.on("click", e => {
+                        setPickerCoords(e.latlng.lat, e.latlng.lng);
+                    });
+                    pickerMarker.on("dragend", () => {
+                        const pos = pickerMarker.getLatLng();
+                        setPickerCoords(pos.lat, pos.lng);
+                    });
+                } else {
+                    pickerMap.invalidateSize();
+                    setPickerCoords(lat, lng);
+                    pickerMap.setView([lat, lng], 14);
+                }
+            }, 150);
+        }
+
+        function setPickerCoords(lat, lng) {
+            document.getElementById("vmLat").value = lat.toFixed(6);
+            document.getElementById("vmLng").value = lng.toFixed(6);
+            document.getElementById("vmCoordsLabel").textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+            if (pickerMarker) pickerMarker.setLatLng([lat, lng]);
+        }
+
+        async function saveVenue(e) {
+            e.preventDefault();
+            const id = document.getElementById("vmId").value;
+            const payload = {
+                emoji: document.getElementById("vmEmoji").value.trim(),
+                name: document.getElementById("vmName").value.trim(),
+                type: document.getElementById("vmType").value,
+                address: document.getElementById("vmAddress").value.trim(),
+                vendor_tg_chat_id: document.getElementById("vmTgChatId").value.trim(),
+                is_top: document.getElementById("vmIsTop").checked,
+                lat: Number(document.getElementById("vmLat").value),
+                lng: Number(document.getElementById("vmLng").value),
+                is_active: true
+            };
+
+            const { error } = id
+                ? await sb.from("venues").update(payload).eq("id", id)
+                : await sb.from("venues").insert(payload);
+
+            if (error) {
+                alert("Xatolik: " + error.message);
+                return;
+            }
+            closeModal("venueModal");
+            await loadDashboardData();
+        }
+
+        function openCreateVendorModal() {
+            const sel = document.getElementById("vaVenueId");
+            sel.innerHTML = allVenues.map(v => `<option value="${v.id}">${esc(v.emoji)} ${esc(v.name)}</option>`).join("");
+            document.getElementById("vaMsgBox").classList.add("hidden");
+            document.getElementById("vendorAccountModal").classList.remove("hidden");
+            document.getElementById("vendorAccountModal").classList.add("flex");
+        }
+
+        async function createVendorAccount(e) {
+            e.preventDefault();
+            const btn = document.getElementById("vaSubmitBtn");
+            const msgBox = document.getElementById("vaMsgBox");
+            btn.disabled = true;
+            btn.textContent = "Yaratilmoqda...";
+            msgBox.classList.add("hidden");
+
+            const { data, error } = await sb.functions.invoke("create-vendor", {
+                body: {
+                    venue_id: document.getElementById("vaVenueId").value,
+                    full_name: document.getElementById("vaFullName").value.trim(),
+                    email: document.getElementById("vaEmail").value.trim(),
+                    password: document.getElementById("vaPassword").value
+                }
+            });
+
+            btn.disabled = false;
+            btn.textContent = "Sotuvchi akkauntini yaratish";
+            msgBox.classList.remove("hidden");
+
+            if (error || data?.error) {
+                msgBox.className = "text-xs font-bold p-3 rounded-2xl bg-red-50 text-red-700";
+                msgBox.textContent = data?.error || error?.message || "Xatolik yuz berdi";
+                return;
+            }
+
+            msgBox.className = "text-xs font-bold p-3 rounded-2xl bg-emerald-50 text-emerald-800";
+            msgBox.textContent = "✅ Sotuvchi akkaunti yaratildi! Endi ushbu login-parol bilan kirishi mumkin.";
+            document.getElementById("vendorAccountForm").reset();
+        }
+
+        // =====================================================================
+        // 8. TAB VA MODAL YORDAMCHILAR
+        // =====================================================================
+        function switchAdminTab(tabName, btn) {
+            document.querySelectorAll(".tab-panel").forEach(el => el.classList.add("hidden"));
+            document.getElementById(`tab-${tabName}`).classList.remove("hidden");
+
+            document.querySelectorAll(".admin-tab").forEach(el => {
+                el.className = "admin-tab touch-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-white border border-slate-200 text-slate-700";
+            });
+            btn.className = "admin-tab touch-btn shrink-0 px-4 py-2.5 rounded-2xl text-xs font-extrabold bg-slate-900 text-white";
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add("hidden");
+            document.getElementById(id).classList.remove("flex");
+        }
+
+        initAuth();
+    </script>
+</body>
+</html>
+
+
